@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { signIn } from './authService'
 import { useAuth } from './AuthContext';
 
@@ -7,6 +8,7 @@ function LoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const navigate = useNavigate();
 
   const {
     user,
@@ -23,8 +25,8 @@ function LoginPage() {
 
     try {
       await signIn(email, password);
-
-      setMessage('Login successful!');
+      navigate('/dashboard');
+      // setMessage('Login successful!');
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : 'An unexpected error occurred.'
