@@ -7,10 +7,13 @@ import ProjectsPage from "./features/projects/ProjectsPage";
 import TasksPage from "./features/tasks/TasksPage";
 import AppLayout from "./components/layouts/AppLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
+import { Toaster } from 'sonner'
 
 function App() {
   return (
     <>
+      <Toaster position="top-right" richColors />
+
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
