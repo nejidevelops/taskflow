@@ -6,6 +6,8 @@ import {
   getDashboardData,
   type DashboardData
 } from "./dashboardService";
+import LoadingSpinner from "../../components/ui/LoadingSpinner";
+import DashboardSkeleton from "./DashboardSkeleton";
 
 function DashboardPage() {
   const { user, signOut } = useAuth();
@@ -55,11 +57,7 @@ function DashboardPage() {
   }
 
   if (loading) {
-    return (
-      <main className="min-h-screen flex items-center justify-center">
-        <p>Loading your dashboard...</p>
-      </main>
-    )
+    return <DashboardSkeleton /> 
   }
 
   if (error || !data) {

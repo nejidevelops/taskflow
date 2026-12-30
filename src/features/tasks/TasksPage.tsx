@@ -1,7 +1,13 @@
-import { useEffect, useState } from "react";
-import { useAuth } from "../auth/AuthContext";
 
-import { getProjects, type Project } from "../projects/projectService";
+import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+
+import { useAuth } from '../auth/AuthContext'
+
+import {
+  getProjects,
+  type Project
+} from '../projects/projectService'
 
 import {
   getTasks,
@@ -9,177 +15,199 @@ import {
   updateTaskStatus,
   deleteTask,
   type Task,
-  type TaskStatus,
-} from "./taskService";
+  type TaskStatus
+} from './taskService'
 
 function TasksPage() {
-  const { user } = useAuth();
+  const { user } = useAuth()
 
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [projects, setProjects] = useState<Project[]>([])
+  const [tasks, setTasks] = useState<Task[]>([])
 
-  const [selectedProjectId, setSelectedProjectId] = useState("");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [dueDate, setDueDate] = useState("");
+  const [selectedProjectId, setSelectedProjectId] = useState('')
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [dueDate, setDueDate] = useState('')
 
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [loadingProjects, setLoadingProjects] = useState(true)
+  const [loadingTasks, setLoadingTasks] = useState(false)
+  const [saving, setSaving] = useState(false)
 
+  // Load projects
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setProjects([])
+      setSelectedProjectId('')
+      setLoadingProjects(false)
+      return
+    }
 
     async function loadProjects() {
       try {
-        const data = await getProjects(user!.id);
+        setLoadingProjects(true)
 
-        setProjects(data);
+        const data: Project[] = await getProjects(user!.id)
+
+        setProjects(data)
 
         if (data.length > 0) {
-          setSelectedProjectId(data[0].id);
+          setSelectedProjectId(data[0].id)
+        } else {
+          setSelectedProjectId('')
         }
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Failed to load projects",
-        );
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : 'Failed to load projects.'
+        )
       } finally {
-        setLoading(false);
+        setLoadingProjects(false)
       }
     }
 
-    loadProjects();
-  }, [user]);
+    loadProjects()
+  }, [user])
 
+  // Load tasks whenever the selected project changes
   useEffect(() => {
     if (!selectedProjectId) {
-      setTasks([]);
-      return;
+      setTasks([])
+      return
     }
 
     async function loadTasks() {
       try {
-        setLoading(true);
-        setError("");
+        setLoadingTasks(true)
 
-        const data = await getTasks(selectedProjectId);
+        const data: Task[] = await getTasks(selectedProjectId)
 
-        setTasks(data);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load tasks");
+        setTasks(data)
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : 'Failed to load tasks.'
+        )
       } finally {
-        setLoading(false);
+        setLoadingTasks(false)
       }
     }
 
-    loadTasks();
-  }, [selectedProjectId]);
+    loadTasks()
+  }, [selectedProjectId])
 
-  async function handleCreateTask(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  // Create task
+  async function handleCreateTask(
+    event: React.FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault()
 
-    if (!user || !selectedProjectId || !title.trim()) return;
+    if (!user || !selectedProjectId || !title.trim()) {
+      toast.warning('Please enter a task title and select a project.')
+      return
+    }
 
     try {
-      setSaving(true);
-      setError("");
+      setSaving(true)
 
-      const newTask = await createTask(
+      const promise: Promise<Task> = createTask(
         user.id,
         selectedProjectId,
         {
           title: title.trim(),
           description: description.trim(),
-          due_date: dueDate,
+          due_date: dueDate || undefined
         }
-      );
+      )
 
-      setTasks((current) => [newTask, ...current])
+      const toastResult = toast.promise(promise, {
+        loading: 'Creating task...',
+        success: 'Task created successfully!',
+        error: 'Failed to create task.'
+      })
+
+      const newTask: Task = await (
+        'unwrap' in toastResult && typeof toastResult.unwrap === 'function'
+          ? toastResult.unwrap()
+          : toastResult
+      ) as Task
+
+      setTasks((current) => [
+        newTask,
+        ...current
+      ])
 
       setTitle('')
       setDescription('')
       setDueDate('')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create task");
+    } catch (error) {
+      console.error('Create task error:', error)
     } finally {
-      setSaving(false);
+      setSaving(false)
     }
   }
 
-  async function handleUpdateTask(
-    taskId: string,
-    status: TaskStatus
-  ) {
-    try {
-      setError('')
-
-      const updated = await updateTaskStatus(taskId, status)
-
-      setTasks((current) => 
-        current.map((task) =>
-          task.id === updated.id ? updated : task
-        )
-      )
-    } catch (err) {
-      setError(
-        err instanceof Error
-        ? err.message
-        : "Failed to update task"
-      )
-    }
-  }
-
+  // Update task status
   async function handleStatusChange(
     taskId: string,
     status: TaskStatus
   ) {
     try {
-      setError('')
+      const promise: Promise<Task> = updateTaskStatus(
+        taskId,
+        status
+      )
 
-      const updated = await updateTaskStatus(taskId, status)
+      const toastResult = await toast.promise(promise, {
+        loading: 'Updating task status...',
+        success: 'Task status updated!',
+        error: 'Failed to update task status.'
+      })
+
+      const updated: Task = (
+        typeof toastResult === 'object' &&
+        toastResult !== null &&
+        'unwrap' in toastResult &&
+        typeof toastResult.unwrap === 'function'
+          ? await toastResult.unwrap()
+          : toastResult
+      ) as Task
 
       setTasks((current) =>
         current.map((task) =>
           task.id === updated.id ? updated : task
         )
       )
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to update task.'
-      )
+    } catch (error) {
+      console.error('Update task error:', error)
     }
   }
 
+  // Delete task
   async function handleDeleteTask(taskId: string) {
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this task?'
-    )
-
-    if(!confirmed) return
-
-    
     try {
-      setError('')
-      await deleteTask(taskId)
-  
-    setTasks((current) => 
-      current.filter((task) => task.id !== taskId)
-    )
-    } catch(err) {
-      setError(
-        err instanceof Error
-        ? err.message
-        : 'Failed to delete task  '
+      const promise: Promise<void> = deleteTask(taskId)
+
+      await toast.promise(promise, {
+        loading: 'Deleting task...',
+        success: 'Task deleted successfully!',
+        error: 'Failed to delete task.'
+      })
+
+      setTasks((current) =>
+        current.filter((task) => task.id !== taskId)
       )
+    } catch (error) {
+      console.error('Delete task error:', error)
     }
   }
 
   return (
-     <main className="min-h-screen p-8">
+    <main className="min-h-screen p-8">
       <div className="max-w-4xl mx-auto space-y-8">
 
+        {/* Header */}
         <header>
           <h1 className="text-3xl font-bold">
             Task Management
@@ -190,16 +218,13 @@ function TasksPage() {
           </p>
         </header>
 
-        {error && (
-          <p role="alert" className="text-red-600">
-            {error}
+        {/* Project loading */}
+        {loadingProjects ? (
+          <p className="text-gray-500">
+            Loading projects...
           </p>
-        )}
-
-        {loading && projects.length === 0 ? (
-          <p>Loading projects...</p>
         ) : projects.length === 0 ? (
-          <p>
+          <p className="text-gray-500">
             You don't have any projects yet.
             Create a project before adding tasks.
           </p>
@@ -223,7 +248,10 @@ function TasksPage() {
                 className="w-full border rounded-md p-3"
               >
                 {projects.map((project) => (
-                  <option key={project.id} value={project.id}>
+                  <option
+                    key={project.id}
+                    value={project.id}
+                  >
                     {project.name}
                   </option>
                 ))}
@@ -243,7 +271,9 @@ function TasksPage() {
                 type="text"
                 placeholder="Task title"
                 value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                onChange={(event) =>
+                  setTitle(event.target.value)
+                }
                 required
                 className="w-full border rounded-md p-3"
               />
@@ -260,7 +290,9 @@ function TasksPage() {
               <input
                 type="date"
                 value={dueDate}
-                onChange={(event) => setDueDate(event.target.value)}
+                onChange={(event) =>
+                  setDueDate(event.target.value)
+                }
                 className="w-full border rounded-md p-3"
               />
 
@@ -279,8 +311,10 @@ function TasksPage() {
                 Project tasks
               </h2>
 
-              {loading ? (
-                <p>Loading tasks...</p>
+              {loadingTasks ? (
+                <p className="text-gray-500">
+                  Loading tasks...
+                </p>
               ) : tasks.length === 0 ? (
                 <p className="text-gray-500">
                   No tasks in this project yet.
@@ -293,7 +327,7 @@ function TasksPage() {
                       className="border rounded-lg p-5 space-y-3"
                     >
                       <div className="flex items-start justify-between gap-4">
-                        <div>
+                        <div className="min-w-0">
                           <h3 className="font-semibold">
                             {task.title}
                           </h3>
@@ -311,13 +345,16 @@ function TasksPage() {
 
                         <button
                           type="button"
-                          onClick={() => handleDeleteTask(task.id)}
-                          className="text-red-600 text-sm"
+                          onClick={() =>
+                            handleDeleteTask(task.id)
+                          }
+                          className="text-red-600 text-sm hover:text-red-800"
                         >
                           Delete
                         </button>
                       </div>
 
+                      {/* Task status */}
                       <div className="flex items-center gap-3">
                         <label
                           htmlFor={`status-${task.id}`}
@@ -357,9 +394,10 @@ function TasksPage() {
             </section>
           </>
         )}
+
       </div>
     </main>
   )
 }
 
-export default TasksPage;
+export default TasksPage
