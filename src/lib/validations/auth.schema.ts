@@ -19,3 +19,5 @@ export const registerSchema = z.object({
     .regex(/[A-Z]/, "Password must contain an uppercase letter")
     .regex(/[0-9]/, "Password must contain a number"),
 });
+
+export type RegisterFormData = z.infer<typeof registerSchema>
