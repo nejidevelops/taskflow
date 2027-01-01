@@ -1,77 +1,74 @@
-import { useState } from 'react';
-import { signUp } from './authService'
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  registerSchema,
+  type RegisterFormData,
+} from "../../lib/validations/auth.schema";
+import { signUp } from "./authService";
+import { toast } from "sonner";
 
 function RegisterPage() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState("");
 
-  async function handleSubmit(
-    event: React.FormEvent<HTMLFormElement>
-  ) {
-    event.preventDefault();
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<RegisterFormData>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: {
+      name: "",
+      email: "",
+      password: "",
+    },
+  });
 
-    setLoading(true)
-    setMessage('')
-
+  async function handleRegister(values: RegisterFormData) {
     try {
-      const data = await signUp(email, password);
+      await signUp(values.email, values.password);
 
-      if (data.session) {
-        setMessage('Account created successfully!');
-      } else {
-        setMessage('Please check your email to confirm your account.');
-      }
+      toast.success("Account created successfully!");
+
+      reset();
     } catch (error) {
-      setMessage(
-        error instanceof Error
-        ? error.message
-        : 'Something went wrong'
-      )
-    } finally {
-      setLoading(false)
+      console.error("Registration failed", error);
+      toast.error("Registration failed", {
+        description: "Please check your details and try again.",
+      });
     }
   }
 
   return (
     <main className="min-h-screen flex items-center justify-center">
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-md space-y-4 p-6"
-      >
-        <h1 className="text-2xl font-bold">
-          Create your TaskFlow account 
-        </h1>
+      <form onSubmit={handleSubmit(handleRegister)}>
+        <input type="text" placeholder="Full name" {...register("name")} />
+        {errors.name && <p>{errors.name.message}</p>}
 
         <input
           type="email"
           placeholder="Email address"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          className="w-full border rounded-md p-3"
+          {...register("email")}
         />
+        {errors.email && <p>{errors.email.message}</p>}
+
         <input
           type="password"
           placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          minLength={8}
-          required
-          className="w-full border rounded-md p-3"
+          {...register("password")}
         />
+        {errors.password && <p>{errors.password.message}</p>}
 
-        <button
-        type="submit" 
-        disabled={loading}>
-          {loading ? 'Creating account...' : 'Create account'}
+        <button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? "Creating account..." : "Register"}
         </button>
-
-        {message && <p role='status'>{message}</p>}
       </form>
     </main>
-  )
+  );
 }
 
 export default RegisterPage;
